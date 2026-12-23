@@ -1,38 +1,39 @@
-name: SonarCloud Analysis
+name: Testler ve SonarCloud
 
 on:
   push:
-    branches: [ main, master ]
   pull_request:
-    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  sonarcloud:
+  test:
     runs-on: ubuntu-latest
-    
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
     steps:
     - uses: actions/checkout@v4
       with:
-        fetch-depth: 0  # Shallow clones disabled for better analysis
-    
+        fetch-depth: 0  # SonarCloud analizi tam geçmiş ister
+
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
-        python-version: '3.13'
-    
+        python-version: '3.12'
+
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        pip install pytest pytest-cov
-    
+        pip install torch --index-url https://download.pytorch.org/whl/cpu
+        pip install -r requirements.txt pytest-cov
+
     - name: Run tests with coverage
-      run: |
-        python -m pytest --cov=. --cov-report=xml -v
-      continue-on-error: true
-    
+      run: python -m pytest tests --cov=. --cov-report=xml -v
+
+    # SONAR_TOKEN tanımlı değilse bu adım atlanır
     - name: SonarCloud Scan
-      uses: SonarSource/sonarcloud-github-action@master
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      if: ${{ env.SONAR_TOKEN != '' }}
+      uses: SonarSource/sonarqube-scan-action@v9.0.0
