@@ -43,8 +43,8 @@ Kodun statik analizi (AST'den çıkarılır):
 | 4 | num_while | While loop sayısı |
 | 5 | num_try | Try-except sayısı |
 | 6 | num_return | Return statement sayısı |
-| 7 | num_args | Toplam argüman sayısı |
-| 8 | max_depth | Maksimum iç içe derinlik |
+| 7 | num_args | Kullanılmıyor (0) |
+| 8 | max_depth | Kullanılmıyor (0) |
 | 9 | num_comparisons | Karşılaştırma operatörü sayısı (>, <, ==) |
 | 10 | num_bool_ops | Boolean operatör sayısı (and, or, not) |
 | 11 | num_math_ops | Matematiksel operatör sayısı (+, -, *, /) |
@@ -62,22 +62,19 @@ Mevcut test coverage durumu:
 
 | Index | Feature | Açıklama |
 |-------|---------|----------|
-| 0 | coverage_pct | Şu anki coverage yüzdesi (0-1) |
-| 1 | new_lines_ratio | Son adımda eklenen satır oranı |
-| 2 | unique_cases_ratio | Unique case oranı |
-| 3 | exception_found | Exception bulundu mu (0/1) |
-| 4-9 | recent_rewards | Son 6 adımın reward'ları |
+| 0 | coverage_pct | Bu episode'da kapsanan satır oranı |
+| 1 | covered_lines | Kapsanan satır sayısı / 100 |
+| 2 | last_reward | Son adımın ödülü / 10 |
+| 3 | exceptions | Bulunan farklı exception sayısı / 5 |
+| 4-9 | - | Kullanılmıyor (0) |
 
 ### 3. Parameter Info (5 boyut)
-Test edilecek fonksiyonun parametre bilgileri:
 
 | Index | Feature | Açıklama |
 |-------|---------|----------|
-| 0 | num_params | Parametre sayısı (normalized) |
-| 1 | has_int_param | int parametresi var mı |
-| 2 | has_float_param | float parametresi var mı |
-| 3 | has_str_param | str parametresi var mı |
-| 4 | has_default | Default değer var mı |
+| 0 | num_params | Parametre sayısı / 5 |
+| 1 | num_critical | Kritik değer sayısı / 20 |
+| 2-4 | - | Kullanılmıyor (0) |
 
 ---
 
@@ -95,156 +92,46 @@ Action Vector [5 dim] = [param1, param2, param3, param4, param5]
 | **Range** | [-100, +100] |
 | **Boyut** | 5 (maksimum 5 parametreye kadar destekler) |
 
-### Action → Test Input Dönüşümü
-
-```python
-# Model çıktısı (örnek)
-action = [25.7, -50.3, 0.0, 0.0, 0.0]
-
-# Fonksiyon: def calculator(a: int, b: int, op: str)
-# Dönüşüm:
-a = int(25.7)      # → 25
-b = int(-50.3)     # → -50
-op = "+" veya "-"  # (action[2] > 0 ise "+", değilse "-")
-```
-
 ### Tip Dönüşüm Kuralları
 
 | Parametre Tipi | Dönüşüm |
 |----------------|---------|
 | `int` | `int(action_value)` |
-| `float` | `float(action_value)` |
-| `str` | Predefined list'ten seçim (action sign'a göre) |
-| `bool` | `action_value > 0` |
-| `Tuple[int, int]` | `(int(action_value), int(action_value + 1))` |
+| `float` ve tipi yazılmamış | `float(action_value)` |
+| `str`, `list`, `dict`, `Tuple` | Desteklenmez; `get_all_functions` bu fonksiyonları atlar |
 
 ---
 
 ## 🎯 Reward Function (Ödül Fonksiyonu)
 
-Model şu reward'ları alır:
+Her adımın ödülü şu bileşenlerin toplamıdır:
 
-```python
-total_reward = (
-    coverage_reward * 10 +      # Yeni satır kapama
-    efficiency_reward * 5 +      # Verimlilik bonusu
-    exception_bonus * 15 -       # Exception bulma bonusu
-    duplicate_penalty * 2        # Duplicate cezası
-)
-```
-
-### Reward Bileşenleri
-
-| Bileşen | Formül | Açıklama |
-|---------|--------|----------|
-| **Coverage Reward** | `new_lines_covered * 10` | Her yeni kaplanan satır için +10 |
-| **Efficiency Reward** | `(new_lines / total_cases) * 5` | Az test ile çok coverage = bonus |
-| **Exception Bonus** | `+15` | Yeni exception bulunursa |
-| **Duplicate Penalty** | `-2` | Aynı input tekrarlanırsa |
-| **Boundary Bonus** | `+3` | Sınır değer test edilirse (0, -1, MAX) |
+| Bileşen | Değer | Açıklama |
+|---------|-------|----------|
+| **Coverage** | `yeni satır sayısı * 10` | Bu episode'da ilk kez çalışan satırlar |
+| **Efficiency** | `kapsanan satır / (test sayısı + 1) * 5` | Az testle çok coverage |
+| **Exception** | `+15` | Bu episode'da ilk kez görülen exception türü |
+| **Boundary** | değer başına `+2` veya `+0.5` | Kritik değere tam isabet veya bir uzağı |
+| **Critical** | değer başına `+0.5` | Kritik değerler kümesine isabet |
+| **Duplicate** | `-2` | Yeni satır çalıştırmayan test |
 
 ### Early Stopping Koşulları
 
 | Koşul | Açıklama |
 |-------|----------|
 | Coverage ≥ 85% | Yeterli coverage'a ulaşıldı |
-| 10 ardışık duplicate | Model yeni şey üretemiyor |
+| Son 10 testte yeni satır yok | Model yeni şey üretemiyor |
 | max_steps = 30 | Maksimum adım sayısına ulaşıldı |
 
 ---
 
 ## 🔄 Çalışma Senaryosu
 
-### Senaryo: `calculator(a, b, op)` Fonksiyonu İçin Test Üretimi
-
-```python
-def calculator(a: int, b: int, op: str):
-    if op == "+":
-        return a + b
-    elif op == "-":
-        return a - b
-    elif op == "*":
-        return a * b
-    elif op == "/":
-        if b == 0:
-            raise ValueError("Division by zero")
-        return a / b
-    else:
-        raise ValueError("Unknown operator")
-```
-
-### Adım Adım İşleyiş:
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│ ADIM 1: Kod Analizi                                             │
-├─────────────────────────────────────────────────────────────────┤
-│ • AST parse edilir                                              │
-│ • Code features çıkarılır (20 dim)                              │
-│ • Fonksiyon parametreleri belirlenir: [a:int, b:int, op:str]   │
-│ • Toplam satır sayısı: 11                                       │
-└─────────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────────┐
-│ ADIM 2: Environment Reset                                       │
-├─────────────────────────────────────────────────────────────────┤
-│ • Coverage tracker başlatılır                                   │
-│ • Observation vektörü oluşturulur [35 dim]                      │
-│ • covered_lines = {} (boş set)                                  │
-└─────────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────────┐
-│ ADIM 3: Model Prediction (Episode Loop)                         │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│  Episode 1, Step 1:                                             │
-│  ┌─────────────────────────────────────────────────────────┐   │
-│  │ Observation: [0.2, 0.1, 0.3, ..., 0.0, 0.0]             │   │
-│  │              ↓                                           │   │
-│  │         ┌─────────┐                                      │   │
-│  │         │   PPO   │                                      │   │
-│  │         │  Model  │                                      │   │
-│  │         └─────────┘                                      │   │
-│  │              ↓                                           │   │
-│  │ Action: [10.5, 5.2, 0.8, 0.0, 0.0]                      │   │
-│  │              ↓                                           │   │
-│  │ Test Input: calculator(10, 5, "+")                       │   │
-│  │              ↓                                           │   │
-│  │ Execution: Çalıştır + Coverage ölç                       │   │
-│  │              ↓                                           │   │
-│  │ Result: return 15, lines covered: {1,2,3}               │   │
-│  │              ↓                                           │   │
-│  │ Reward: 3 new lines × 10 = +30                          │   │
-│  └─────────────────────────────────────────────────────────┘   │
-│                                                                 │
-│  Episode 1, Step 2:                                             │
-│  ┌─────────────────────────────────────────────────────────┐   │
-│  │ Observation: [0.2, 0.1, 0.3, ..., 0.27, 0.3]            │   │
-│  │ Action: [-15.2, 8.1, -0.5, 0.0, 0.0]                    │   │
-│  │ Test Input: calculator(-15, 8, "-")                      │   │
-│  │ Result: return -23, lines covered: {4,5}                │   │
-│  │ Reward: 2 new lines × 10 = +20                          │   │
-│  └─────────────────────────────────────────────────────────┘   │
-│                                                                 │
-│  ... (devam eder ta ki early stopping veya max_steps)           │
-│                                                                 │
-└─────────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────────┐
-│ ADIM 4: Sonuç                                                   │
-├─────────────────────────────────────────────────────────────────┤
-│ Üretilen Test Case'ler:                                         │
-│ • calculator(10, 5, "+")    → 15                               │
-│ • calculator(-15, 8, "-")   → -23                              │
-│ • calculator(3, 4, "*")     → 12                               │
-│ • calculator(10, 2, "/")    → 5.0                              │
-│ • calculator(5, 0, "/")     → ValueError (Division by zero)    │
-│ • calculator(1, 1, "%")     → ValueError (Unknown operator)    │
-│                                                                 │
-│ Coverage: 11/11 (100%)                                          │
-│ Total Test Cases: 6                                             │
-└─────────────────────────────────────────────────────────────────┘
-```
+1. Kod AST ile çözümlenir; 20 özellik, parametreler ve sınır değerler çıkarılır.
+2. Parametresiz fonksiyon bir kez çalıştırılır.
+3. Diğerlerinde önce sınır değerlerden en çok 5 girdi denenir.
+4. Ardından model, episode başına en çok 30 girdi önerir; her girdi çalıştırılır ve çalışan satırlar `sys.settrace` ile kaydedilir.
+5. Aynı fonksiyon ve girdi çiftleri ayıklanır, sonuç listesi ve coverage bilgisi döner.
 
 ---
 
@@ -257,7 +144,7 @@ def calculator(a: int, b: int, op: str):
 │                                                                       │
 │  ┌─────────────┐     ┌─────────────┐     ┌─────────────┐            │
 │  │   main.py   │────▶│ rl_module   │────▶│  coverage   │            │
-│  │ (Streamlit) │     │   _v2.py    │     │   module    │            │
+│  │ (Streamlit) │     │   _v2.py    │     │ (settrace)  │            │
 │  └─────────────┘     └─────────────┘     └─────────────┘            │
 │         │                   │                   │                    │
 │         │                   ▼                   │                    │
@@ -319,37 +206,17 @@ action, _ = model.predict(observation, deterministic=False)
 | `gamma` | 0.99 | Discount factor |
 | `gae_lambda` | 0.95 | GAE lambda |
 | `clip_range` | 0.2 | PPO clip range |
+| `ent_coef` | 0.01 | Entropi katsayısı |
 | `total_timesteps` | 300,000 | Toplam eğitim adımı (10 fonksiyon × 30k) |
-
----
-
-## 📊 Performans Metrikleri
-
-### Base Model (10 Fonksiyon Üzerinde Eğitildi)
-
-| Metrik | Değer |
-|--------|-------|
-| Ortalama Coverage | ~85% |
-| Ortalama Test Case Sayısı | ~35-40 per fonksiyon |
-| Exception Discovery Rate | ~90% |
-| Training Time | ~15 dakika |
-
-### Fine-tuning Sonrası
-
-| Metrik | İyileşme |
-|--------|----------|
-| Coverage | +5-10% |
-| Test Efficiency | +20% (daha az test, aynı coverage) |
 
 ---
 
 ## ⚠️ Bilinen Limitasyonlar
 
 1. **Maksimum 5 Parametre**: Action space 5 boyutlu
-2. **Sadece Basit Tipler**: int, float, str, bool, Tuple desteklenir
-3. **Liste/Dict Desteği Yok**: Kompleks veri yapıları desteklenmiyor
+2. **Sadece Sayısal Tipler**: int ve float desteklenir
+3. **Metin/Liste/Dict/Tuple Desteği Yok**: Bu parametreleri olan fonksiyonlar atlanır
 4. **İç İçe Bloklar**: Derin nested if'lerde coverage düşebilir
-5. **String Parametreler**: Sınırlı string seti kullanılıyor
 
 ---
 
@@ -372,4 +239,4 @@ action, _ = model.predict(observation, deterministic=False)
 
 ---
 
-*Son Güncelleme: Aralık 2024*
+*Son güncelleme: Aralık 2026*
