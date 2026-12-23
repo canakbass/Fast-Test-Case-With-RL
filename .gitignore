@@ -1,2 +1,21 @@
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+.venv/
+venv/
+
+# Test ve coverage çıktıları
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# rl_module_v2.py çalışırken üretilen ve çıkışta silinen dosyalar
+temp/
+*_temp.py
+test_model.zip
+
+# Yerel ayarlar
+.env
+.streamlit/secrets.toml
