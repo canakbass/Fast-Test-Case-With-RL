@@ -22,8 +22,6 @@ class BoundaryValueExtractor(ast.NodeVisitor):
         """Karşılaştırma değerini çıkar"""
         if isinstance(node, ast.Constant):
             return node.value
-        elif isinstance(node, ast.Num):  # Python 3.7 uyumu
-            return node.n
         elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
             val = self.extract_comparison_value(node.operand)
             if val is not None:

@@ -1,14 +1,17 @@
 stable-baselines3
-gym
-shimmy>=0.2.1
-openai
+gymnasium
+torch
+numpy
+tqdm
 coverage
 radon
 networkx
 graphviz
 streamlit
-pytest
+openai
 matplotlib
-pandas
+pytest
+
+# Yalnızca tests/test_whitebox.py içindeki (varsayılan olarak atlanan) arayüz testleri için
 selenium
 webdriver-manager

@@ -179,19 +179,19 @@ import pytest
                 
                 for i, case in enumerate(normal_cases):
                     inputs = case['input']
-                    args_str = ", ".join(str(x) for x in inputs)
+                    args_str = ", ".join(repr(x) for x in inputs)
                     output = case.get('output')
                     
                     code += f"    def test_{method_name}_case_{i+1}(self):\n"
                     code += f"        result = self.instance.{method_name}({args_str})\n"
                     if output is not None:
-                        code += f"        assert result == {output}\n"
+                        code += f"        assert result == {output!r}\n"
                     # No assertion for void methods (output is None, no exception raised)
                     code += "\n"
                 
                 for i, case in enumerate(exception_cases):
                     inputs = case['input']
-                    args_str = ", ".join(str(x) for x in inputs)
+                    args_str = ", ".join(repr(x) for x in inputs)
                     exc_type = case.get('exception', 'Exception')
                     
                     code += f"    def test_{method_name}_exception_{i+1}(self):\n"
@@ -215,19 +215,19 @@ import pytest
             
             for i, case in enumerate(normal_cases):
                 inputs = case['input']
-                args_str = ", ".join(str(x) for x in inputs)
+                args_str = ", ".join(repr(x) for x in inputs)
                 output = case.get('output')
                 
                 code += f"def test_{func_name}_case_{i+1}():\n"
                 code += f"    result = {func_name}({args_str})\n"
                 if output is not None:
-                    code += f"    assert result == {output}\n"
+                    code += f"    assert result == {output!r}\n"
                 # No assertion for void functions
                 code += "\n"
             
             for i, case in enumerate(exception_cases):
                 inputs = case['input']
-                args_str = ", ".join(str(x) for x in inputs)
+                args_str = ", ".join(repr(x) for x in inputs)
                 exc_type = case.get('exception', 'Exception')
                 
                 code += f"def test_{func_name}_exception_{i+1}():\n"

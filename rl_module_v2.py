@@ -453,7 +453,7 @@ class TestCaseGeneratorEnv(gym.Env):
                                         ast.Expr,  # Expression (fonksiyon çağrıları dahil)
                                         ast.Assert, ast.Pass, ast.Break, ast.Continue)):
                         # Docstring'i hariç tut (ilk Expr ve Constant/Str ise)
-                        if isinstance(stmt, ast.Expr) and isinstance(stmt.value, (ast.Constant, ast.Str)):
+                        if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant):
                             continue
                         executable_count += 1
         
