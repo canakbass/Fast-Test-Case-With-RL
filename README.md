@@ -82,7 +82,7 @@ MODEL_DOCUMENTATION.md  Gözlem, eylem ve ödül ayrıntıları
 
 ## Örnek sonuç
 
-Depodaki temel modelle, 2 episode ve ince ayar olmadan `train_codes/` içindeki 10 numaralı örnekte satır kapsamı:
+Depodaki temel modelle, 2 episode ve ince ayar olmadan `train_codes/` içindeki numaralı 10 örnekte satır kapsamı:
 
 | Örnek | Kapsam |
 |-------|--------|
